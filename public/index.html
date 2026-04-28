@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Commentary Agent</title>
+  <style>
+    :root { --bg:#0b1020; --panel:#131a2e; --panel-2:#1a2340; --text:#eef2ff; --muted:#aab4d6; --line:#2a365f; --accent:#7c9cff; --accent-2:#5eead4; --danger:#ff7b7b; --success:#7df0a7; --shadow:0 20px 50px rgba(0,0,0,.35); --radius:18px; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,Arial,sans-serif; background:radial-gradient(circle at top left, rgba(124,156,255,.16), transparent 30%), radial-gradient(circle at top right, rgba(94,234,212,.12), transparent 25%), var(--bg); color:var(--text); min-height:100vh; }
+    .container { max-width:1180px; margin:0 auto; padding:28px 18px 50px; }
+    .hero { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:22px; padding:24px; border:1px solid var(--line); border-radius:24px; background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01)); box-shadow:var(--shadow); }
+    .hero h1 { margin:0 0 8px; font-size:32px; line-height:1.1; }
+    .hero p { margin:0; color:var(--muted); max-width:700px; }
+    .badge { padding:10px 14px; border-radius:999px; background:rgba(124,156,255,.16); border:1px solid rgba(124,156,255,.35); color:#dbe5ff; white-space:nowrap; font-size:14px; }
+    .grid { display:grid; grid-template-columns:360px 1fr; gap:18px; }
+    .card,.output-box { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+    .card-inner { padding:20px; }
+    .card-title { margin:0 0 16px; font-size:18px; }
+    .form-group { margin-bottom:14px; }
+    label { display:block; font-size:14px; color:var(--muted); margin-bottom:8px; }
+    input,textarea { width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:15px; outline:none; }
+    input:focus,textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(124,156,255,.15); }
+    textarea { min-height:110px; resize:vertical; }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .actions { display:flex; gap:10px; margin-top:16px; flex-wrap:wrap; }
+    button { border:0; cursor:pointer; border-radius:12px; padding:12px 16px; font-size:15px; font-weight:600; transition:.18s ease; }
+    .btn-primary { background:linear-gradient(135deg, var(--accent), #98aefc); color:#08101f; }
+    .btn-secondary { background:transparent; color:var(--text); border:1px solid var(--line); }
+    .status { margin-top:14px; padding:12px 14px; border-radius:12px; display:none; font-size:14px; }
+    .status.loading { display:block; background:rgba(124,156,255,.12); border:1px solid rgba(124,156,255,.25); color:#dce6ff; }
+    .status.error { display:block; background:rgba(255,123,123,.10); border:1px solid rgba(255,123,123,.25); color:#ffd1d1; }
+    .status.success { display:block; background:rgba(125,240,167,.10); border:1px solid rgba(125,240,167,.25); color:#d7ffe4; }
+    .output-grid { display:grid; gap:16px; }
+    .output-box-header { padding:14px 16px; border-bottom:1px solid var(--line); background:rgba(255,255,255,.02); display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .output-box-header h3 { margin:0; font-size:16px; }
+    .output-box-body { padding:16px; white-space:pre-wrap; line-height:1.6; }
+    .muted { color:var(--muted); }
+    .pill { font-size:12px; padding:6px 10px; border-radius:999px; background:rgba(94,234,212,.12); border:1px solid rgba(94,234,212,.22); color:#d5fffa; }
+    .sources,.history-list { display:grid; gap:12px; }
+    .source-item,.history-item { border:1px solid var(--line); background:rgba(255,255,255,.02); border-radius:14px; padding:14px; }
+    .source-top { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; flex-wrap:wrap; }
+    .source-platform { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--accent-2); font-weight:700; }
+    .source-time,.history-meta { font-size:12px; color:var(--muted); }
+    .source-text { line-height:1.5; margin-bottom:10px; }
+    .source-link a { color:#b8c8ff; text-decoration:none; font-size:14px; }
+    .empty { color:var(--muted); padding:10px 0; }
+    @media (max-width:960px){ .grid{grid-template-columns:1fr;} .hero{flex-direction:column; align-items:flex-start;} }
+    @media (max-width:640px){ .row{grid-template-columns:1fr;} .hero h1{font-size:26px;} }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="hero">
+      <div>
+        <h1>Live Commentary Agent</h1>
+        <p>Generate event-based live commentary drafts for X.com using your Node.js backend.</p>
+      </div>
+      <div class="badge">OpenAI + Tool Calling</div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <div class="card-inner">
+          <h2 class="card-title">Generate Commentary</h2>
+
+          <div class="form-group">
+            <label for="eventName">Event Name</label>
+            <input id="eventName" type="text" placeholder="e.g. Holi Splash 2026" />
+          </div>
+
+          <div class="row">
+            <div class="form-group">
+              <label for="location">Location</label>
+              <input id="location" type="text" placeholder="e.g. Mumbai" />
+            </div>
+            <div class="form-group">
+              <label for="draftNumber">Draft Number</label>
+              <input id="draftNumber" type="number" min="1" value="1" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="manualNotes">Manual Notes (optional)</label>
+            <textarea id="manualNotes" placeholder="Extra notes, one per line"></textarea>
+          </div>
+
+          <div class="actions">
+            <button id="generateBtn" class="btn-primary">Generate Draft</button>
+            <button id="clearBtn" class="btn-secondary" type="button">Clear</button>
+            <button id="copyBtn" class="btn-secondary" type="button">Copy Draft</button>
+          </div>
+
+          <div id="statusBox" class="status"></div>
+        </div>
+      </div>
+
+      <div class="output-grid">
+        <div class="output-box">
+          <div class="output-box-header"><h3>X Draft</h3><span class="pill" id="draftBadge">Draft #—</span></div>
+          <div class="output-box-body" id="draftPost"><span class="muted">Generated draft will appear here.</span></div>
+        </div>
+
+        <div class="output-box">
+          <div class="output-box-header"><h3>Why This Post</h3></div>
+          <div class="output-box-body" id="whyPost"><span class="muted">Reasoning summary will appear here.</span></div>
+        </div>
+
+        <div class="output-box">
+          <div class="output-box-header"><h3>Image Prompt</h3></div>
+          <div class="output-box-body" id="imagePrompt"><span class="muted">Image prompt will appear on every 5th draft.</span></div>
+        </div>
+
+        <div class="output-box">
+          <div class="output-box-header"><h3>Sources Used</h3></div>
+          <div class="output-box-body"><div id="sourcesList" class="sources"><div class="empty">No sources yet.</div></div></div>
+        </div>
+
+        <div class="output-box">
+          <div class="output-box-header"><h3>Recent History</h3></div>
+          <div class="output-box-body"><div id="historyList" class="history-list"><div class="empty">No history yet.</div></div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const eventNameEl = document.getElementById("eventName");
+    const locationEl = document.getElementById("location");
+    const draftNumberEl = document.getElementById("draftNumber");
+    const manualNotesEl = document.getElementById("manualNotes");
+    const generateBtn = document.getElementById("generateBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const statusBox = document.getElementById("statusBox");
+    const draftBadge = document.getElementById("draftBadge");
+    const draftPostEl = document.getElementById("draftPost");
+    const whyPostEl = document.getElementById("whyPost");
+    const imagePromptEl = document.getElementById("imagePrompt");
+    const sourcesListEl = document.getElementById("sourcesList");
+    const historyListEl = document.getElementById("historyList");
+    const HISTORY_KEY = "liveCommentaryHistory";
+
+    function setStatus(type, message) { statusBox.className = `status ${type}`; statusBox.textContent = message; }
+    function clearStatus() { statusBox.className = "status"; statusBox.textContent = ""; }
+    function escapeHtml(str) { return String(str || "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;"); }
+    function formatTime(iso) { const d = new Date(iso); return Number.isNaN(d.getTime()) ? (iso || "Unknown time") : d.toLocaleString(); }
+
+    function renderSources(sources) {
+      if (!Array.isArray(sources) || sources.length === 0) {
+        sourcesListEl.innerHTML = `<div class="empty">No sources returned.</div>`;
+        return;
+      }
+      sourcesListEl.innerHTML = sources.map(source => `
+        <div class="source-item">
+          <div class="source-top">
+            <div class="source-platform">${escapeHtml(source.platform || "unknown")}</div>
+            <div class="source-time">${escapeHtml(formatTime(source.timestamp))}</div>
+          </div>
+          <div class="source-text">${escapeHtml(source.text || "")}</div>
+          <div class="source-link">${source.url ? `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">Open source</a>` : `<span class="muted">No link</span>`}</div>
+        </div>`).join("");
+    }
+
+    function loadHistory() { try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { return []; } }
+    function saveHistory(items) { localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, 10))); }
+    function renderHistory() {
+      const items = loadHistory();
+      if (!items.length) { historyListEl.innerHTML = `<div class="empty">No history yet.</div>`; return; }
+      historyListEl.innerHTML = items.map(item => `
+        <div class="history-item">
+          <strong>${escapeHtml(item.eventName || "Untitled event")}</strong>
+          <div class="history-meta">${escapeHtml(item.location || "Unknown location")} • Draft #${escapeHtml(item.draftNumber)} • ${escapeHtml(formatTime(item.createdAt))}</div>
+          <div>${escapeHtml(item.draftPost || "")}</div>
+        </div>`).join("");
+    }
+    function addToHistory(entry) { const items = loadHistory(); items.unshift(entry); saveHistory(items); renderHistory(); }
+    function clearOutputs() {
+      draftBadge.textContent = "Draft #—";
+      draftPostEl.innerHTML = `<span class="muted">Generated draft will appear here.</span>`;
+      whyPostEl.innerHTML = `<span class="muted">Reasoning summary will appear here.</span>`;
+      imagePromptEl.innerHTML = `<span class="muted">Image prompt will appear on every 5th draft.</span>`;
+      sourcesListEl.innerHTML = `<div class="empty">No sources yet.</div>`;
+      clearStatus();
+    }
+
+    async function generateDraft() {
+      const eventName = eventNameEl.value.trim();
+      const location = locationEl.value.trim();
+      const draftNumber = Number(draftNumberEl.value || 1);
+      const manualNotes = manualNotesEl.value.split("\n").map(line => line.trim()).filter(Boolean);
+
+      if (!eventName) { setStatus("error", "Please enter an event name."); return; }
+
+      generateBtn.disabled = true;
+      setStatus("loading", "Generating commentary...");
+
+      try {
+        const res = await fetch(`/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ eventName, location, draftNumber, manualNotes })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.details || data?.error || "Request failed");
+
+        draftBadge.textContent = `Draft #${draftNumber}`;
+        draftPostEl.textContent = data.draft_post || "No draft returned.";
+        whyPostEl.textContent = data.why_this_post || "No explanation returned.";
+        imagePromptEl.textContent = data.image_prompt || "No image prompt for this draft number.";
+        renderSources(data.sources_used || []);
+        addToHistory({ eventName, location, draftNumber, draftPost: data.draft_post || "", createdAt: new Date().toISOString() });
+        draftNumberEl.value = String(draftNumber + 1);
+        setStatus("success", "Draft generated successfully.");
+      } catch (err) {
+        setStatus("error", err.message || "Something went wrong.");
+      } finally {
+        generateBtn.disabled = false;
+      }
+    }
+
+    async function copyDraft() {
+      const text = draftPostEl.textContent.trim();
+      if (!text || text === "Generated draft will appear here.") { setStatus("error", "No draft available to copy."); return; }
+      try { await navigator.clipboard.writeText(text); setStatus("success", "Draft copied to clipboard."); }
+      catch { setStatus("error", "Could not copy draft."); }
+    }
+
+    function clearForm() { eventNameEl.value = ""; locationEl.value = ""; draftNumberEl.value = "1"; manualNotesEl.value = ""; clearOutputs(); }
+
+    generateBtn.addEventListener("click", generateDraft);
+    copyBtn.addEventListener("click", copyDraft);
+    clearBtn.addEventListener("click", clearForm);
+    renderHistory();
+  </script>
+</body>
+</html>
